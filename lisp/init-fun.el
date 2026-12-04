@@ -10,7 +10,7 @@
 (defun open-journal-at-today ()
   "Open journal at today."
   (interactive)
-  (find-file-other-window "~/org/journal.org")
+  (find-file-other-window "~/org/orgtd/gtd.org")
   (goto-char (point-max)))              ; move to the end
 
 (defun open-blog-dir ()

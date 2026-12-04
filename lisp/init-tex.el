@@ -29,6 +29,245 @@
 (setq TeX-view-program-selection '((output-pdf "PDF Tools")))
 (add-hook 'TeX-after-compilation-finished-functions #'TeX-revert-document-buffer) ; refresh pdf after compiling
 
+;; Render previews with dvisvgm, like Org's native LaTeX preview.
+(with-eval-after-load 'preview
+  (setq preview-image-type 'dvi*
+        preview-dvi*-command #'preview-dvisvgm-command
+        preview-dvi*-image-type 'svg))
+
+;;; Org preview in LaTeX buffers
+;; `org-latex-preview' itself is Org-only, but its engine
+;; `org-latex-preview-place' works on any buffer region.
+;; C-c C-p o previews at point or region; C-c C-p l clears.
+(defvar org-latex-preview-process-default)
+
+(defun grant/latex-preamble ()
+  "Return the current TeX document's preamble."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((end (if (re-search-forward "^[ \t]*\\\\begin{document}" nil t)
+                   (match-beginning 0)
+                 (point-max))))
+      (buffer-substring-no-properties (point-min) end))))
+
+(defun grant/latex-math-region ()
+  "Return (BEG . END) of the LaTeX math at point, or nil."
+  (when (texmathp)
+    (let* ((match (car texmathp-why))
+           (beg (cdr texmathp-why))
+           end)
+      (save-excursion
+        (goto-char beg)
+        (cond
+         ((equal match "\\[")
+          (when (search-forward "\\]" nil t)
+            (setq end (match-end 0))))
+         ((equal match "\\(")
+          (when (search-forward "\\)" nil t)
+            (setq end (match-end 0))))
+         ((equal match "$$")
+          (goto-char (+ beg 2))
+          (when (search-forward "$$" nil t)
+            (setq end (match-end 0))))
+         ((equal match "$")
+          (goto-char (1+ beg))
+          (catch 'found
+            (while (search-forward "$" nil t)
+              (unless (eq (char-before (1- (point))) ?\\)
+                (setq end (point))
+                (throw 'found nil)))))
+         ((stringp match)
+          (when (search-forward (format "\\end{%s}" match) nil t)
+            (setq end (match-end 0))))))
+      (when (and end (> end beg))
+        (cons beg end)))))
+
+(defun grant/org-latex-preview--place (beg end)
+  "Preview LaTeX between BEG and END with Org's preview engine."
+  (require 'org-latex-preview)
+  (org-latex-preview-place
+   org-latex-preview-process-default
+   (list (list beg end (buffer-substring-no-properties beg end)))
+   nil (grant/latex-preamble)))
+
+(defun grant/org-latex-preview ()
+  "Preview LaTeX math at point or in the active region using Org's engine."
+  (interactive)
+  (let ((region (if (use-region-p)
+                    (cons (region-beginning) (region-end))
+                  (grant/latex-math-region))))
+    (unless region
+      (user-error "No LaTeX math at point"))
+    (grant/org-latex-preview--place (car region) (cdr region))))
+
+(defun grant/org-latex-preview-clear ()
+  "Clear Org-style LaTeX previews in the current buffer."
+  (interactive)
+  (require 'org-latex-preview)
+  (org-latex-preview-clear-overlays))
+
+;;; Auto preview mode
+;; Org's own `org-latex-preview-mode' parses Org syntax; never leave it on
+;; in a TeX buffer.
+(defun grant/latex-preview-disable-org-mode ()
+  "Turn off Org's preview mode in TeX buffers."
+  (when (bound-and-true-p org-latex-preview-mode)
+    (org-latex-preview-mode -1)))
+
+(add-hook 'LaTeX-mode-hook #'grant/latex-preview-disable-org-mode)
+
+(defvar grant/latex-preview-mode)
+(defvar-local grant/latex-preview--timer nil)
+(defvar-local grant/latex-preview--last-point nil)
+(defconst grant/latex-preview--fragment-regexp
+  (rx (or "$$" "$" "\\[" "\\("
+          (seq "\\begin{"
+               (group (or "equation" "equation*" "align" "align*"
+                          "gather" "gather*" "multline" "multline*"
+                          "eqnarray" "eqnarray*" "displaymath" "math"
+                          "flalign" "flalign*" "alignat" "alignat*"))
+               "}"))))
+
+(defun grant/latex-preview--fragments (&optional beg end)
+  "Return (BEG END VALUE) entries for LaTeX math between BEG and END."
+  (let ((limit (or end (point-max)))
+        entries)
+    (save-excursion
+      (goto-char (or beg (point-min)))
+      (while (re-search-forward grant/latex-preview--fragment-regexp limit t)
+        (let* ((start (match-beginning 0))
+               (token (match-string 0))
+               (env (match-string 1)))
+          (unless (or (nth 4 (syntax-ppss start))
+                      (and (eq (char-before start) ?\\) (eq (aref token 0) ?$)))
+            (let ((frag-end
+                   (save-excursion
+                     (goto-char start)
+                     (cond
+                      ((equal token "$$")
+                       (when (search-forward "$$" limit t) (match-end 0)))
+                      ((equal token "$")
+                       (goto-char (1+ start))
+                       (catch 'found
+                         (while (search-forward "$" limit t)
+                           (unless (eq (char-before (1- (point))) ?\\)
+                             (throw 'found (point))))))
+                      ((equal token "\\[")
+                       (when (search-forward "\\]" limit t) (match-end 0)))
+                      ((equal token "\\(")
+                       (when (search-forward "\\)" limit t) (match-end 0)))
+                      (env
+                       (when (search-forward (format "\\end{%s}" env) limit t)
+                         (match-end 0)))))))
+              (when frag-end
+                (push (list start frag-end
+                            (buffer-substring-no-properties start frag-end))
+                      entries)
+                (goto-char frag-end)))))))
+    (nreverse entries)))
+
+(defun grant/latex-preview--refresh ()
+  "Preview Org-style LaTeX math in the visible region."
+  (when (and grant/latex-preview-mode (derived-mode-p 'LaTeX-mode))
+    (require 'org-latex-preview)
+    (let* ((window (get-buffer-window (current-buffer)))
+           (beg (max (point-min) (- (if window (window-start window) (point-min)) 2000)))
+           (end (min (point-max) (+ (if window (window-end window t) (point-max)) 2000))))
+      (org-latex-preview-clear-overlays beg end)
+      (let ((entries (seq-remove
+                      (lambda (entry)
+                        (and (>= (point) (nth 0 entry))
+                             (<= (point) (nth 1 entry))))
+                      (grant/latex-preview--fragments beg end))))
+        (when entries
+          (org-latex-preview-place
+           org-latex-preview-process-default
+           entries nil (grant/latex-preamble)))))))
+
+(defun grant/latex-preview--schedule (&rest _)
+  "Schedule a preview refresh after a short idle delay."
+  (when grant/latex-preview-mode
+    (when (timerp grant/latex-preview--timer)
+      (cancel-timer grant/latex-preview--timer))
+    (let ((buffer (current-buffer)))
+      (setq grant/latex-preview--timer
+            (run-with-idle-timer
+             0.5 nil
+             (lambda ()
+               (when (buffer-live-p buffer)
+                 (with-current-buffer buffer
+                   (when grant/latex-preview-mode
+                     (grant/latex-preview--refresh))))))))))
+
+(defun grant/latex-preview--post-command ()
+  "Reveal the source at point and schedule a refresh when point moves."
+  (when grant/latex-preview-mode
+    (dolist (ov (overlays-at (point)))
+      (when (eq (overlay-get ov 'org-overlay-type) 'org-latex-overlay)
+        (delete-overlay ov)))
+    (unless (eq (point) grant/latex-preview--last-point)
+      (setq grant/latex-preview--last-point (point))
+      (grant/latex-preview--schedule))))
+
+(define-minor-mode grant/latex-preview-mode
+  "Automatically preview LaTeX math using Org's preview engine."
+  :lighter " OrgPV"
+  (if grant/latex-preview-mode
+      (progn
+        (unless (derived-mode-p 'LaTeX-mode)
+          (setq grant/latex-preview-mode nil)
+          (user-error "Only available in LaTeX buffers"))
+        (grant/latex-preview-disable-org-mode)
+        (setq grant/latex-preview--last-point (point))
+        (add-hook 'after-change-functions #'grant/latex-preview--schedule nil t)
+        (add-hook 'window-scroll-functions #'grant/latex-preview--schedule nil t)
+        (add-hook 'post-command-hook #'grant/latex-preview--post-command nil t)
+        (grant/latex-preview--refresh))
+    (remove-hook 'after-change-functions #'grant/latex-preview--schedule t)
+    (remove-hook 'window-scroll-functions #'grant/latex-preview--schedule t)
+    (remove-hook 'post-command-hook #'grant/latex-preview--post-command t)
+    (when (timerp grant/latex-preview--timer)
+      (cancel-timer grant/latex-preview--timer)
+      (setq grant/latex-preview--timer nil))
+    (when (fboundp 'org-latex-preview-clear-overlays)
+      (org-latex-preview-clear-overlays))))
+
+(with-eval-after-load 'preview
+  (define-key preview-map (kbd "o") #'grant/org-latex-preview)
+  (define-key preview-map (kbd "l") #'grant/org-latex-preview-clear)
+  (define-key preview-map (kbd "m") #'grant/latex-preview-mode))
+
+;;; Overleaf
+;; Project-level Git sync: edit locally, then push/pull whole snapshots.
+(defvar git-overleaf--current-cookies)
+
+(defun grant/git-overleaf-use-cookie-header (cookie)
+  "Use COOKIE header for the current Overleaf session.
+Paste the full Cookie request header copied from the browser's
+developer tools."
+  (interactive "sOverleaf Cookie header: ")
+  (require 'git-overleaf)
+  (setq git-overleaf-cookies cookie
+        git-overleaf--current-cookies nil)
+  (message "Overleaf cookies set for this Emacs session"))
+
+(use-package git-overleaf
+  :ensure t
+  :bind-keymap ("C-c O" . git-overleaf-command-map)
+  :init
+  ;; macOS 27 breaks Firefox launched by geckodriver; import cookies instead.
+  (setq git-overleaf-auth-backend 'firefox-cookies)
+  :custom
+  (git-overleaf-enable-async t)
+  (git-overleaf-socket-timeout 60)
+  :config
+  (define-key git-overleaf-command-map (kbd "C")
+    #'grant/git-overleaf-use-cookie-header))
+
+(with-eval-after-load 'magit
+  (when (require 'git-overleaf-magit nil t)
+    (git-overleaf-magit-setup)))
+
 ;; Use latexmk as the AUCTeX build command.
 (use-package auctex-latexmk
   :after tex

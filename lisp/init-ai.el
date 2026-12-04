@@ -198,17 +198,31 @@ current shell's working directory and asks for confirmation."
   (setq agent-shell-math-renderer-rescale-inline 0.9)
   (setq agent-shell-math-renderer-rescale-display 0.9)
   ;; Chinese in formulas, plus packages that LLM replies commonly use.
-  ;; `physics' is deliberately absent: it redefines siunitx's \qty.
-  (setq latex-to-svg-backend-preamble-packages
-        (concat "\\usepackage[UTF8,fontset=fandol]{ctex}\n"
-                "\\usepackage{bm}\n"
-                "\\usepackage{mathtools}\n"
-                "\\usepackage{cancel}\n"
-                "\\usepackage{siunitx}\n"
-                "\\usepackage[version=4]{mhchem}\n"
-                "\\usepackage{esint}\n"
-                "\\usepackage{slashed}\n"
-                "\\usepackage{mathrsfs}"))
+  ;; `physics' is absent because it redefines siunitx's \qty and LaTeX's
+  ;; \div; provide its common macros directly instead.  The shared macro file
+  ;; is the same one Org LaTeX preview uses.
+  (let ((macros (expand-file-name "tex/org-math-macros.tex" user-emacs-directory)))
+    (setq latex-to-svg-backend-preamble-packages
+          (concat "\\usepackage[UTF8,fontset=fandol]{ctex}\n"
+                  "\\usepackage{bm}\n"
+                  "\\usepackage{mathtools}\n"
+                  "\\usepackage{cancel}\n"
+                  "\\usepackage{siunitx}\n"
+                  "\\usepackage[version=4]{mhchem}\n"
+                  "\\usepackage{esint}\n"
+                  "\\usepackage{slashed}\n"
+                  "\\usepackage{mathrsfs}\n"
+                  (format "\\input{%s}\n" macros)
+                  "\\providecommand{\\dv}[2][]{\\frac{\\dd #2}{\\dd #1}}\n"
+                  "\\providecommand{\\pdv}[2][]{\\frac{\\partial #2}{\\partial #1}}\n"
+                  "\\providecommand{\\abs}[1]{\\left\\lvert#1\\right\\rvert}\n"
+                  "\\providecommand{\\norm}[1]{\\left\\lVert#1\\right\\rVert}\n"
+                  "\\providecommand{\\bra}[1]{\\left\\langle#1\\right\\rvert}\n"
+                  "\\providecommand{\\ket}[1]{\\left\\lvert#1\\right\\rangle}\n"
+                  "\\providecommand{\\braket}[1]{\\left\\langle#1\\right\\rangle}\n"
+                  "\\providecommand{\\ev}[1]{\\left\\langle#1\\right\\rangle}\n"
+                  "\\providecommand{\\mel}[3]{\\left\\langle#1\\middle|#2\\middle|#3\\right\\rangle}"))
+    (add-to-list 'latex-to-svg-backend-preamble-package-files macros))
   )
 
 (provide 'init-ai)

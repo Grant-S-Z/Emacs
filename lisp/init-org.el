@@ -100,15 +100,11 @@
   ;; Babel
   (setq org-confirm-babel-evaluate nil)
   (setq org-babel-python-command "~/miniconda3/bin/python3")
-  (require 'ob-C)
-  (require 'ob-shell)
-  (require 'ob-mermaid)
-
   (org-babel-do-load-languages
    'org-babel-load-languages
    '((python . t)
      (emacs-lisp . t)
-     (C . t)
+     (mermaid . t)
      (shell . t)
      (latex . t)))
 
@@ -147,14 +143,13 @@
                                 "......"
                                 "-----------------------------------------------------"))))
 
-;;; Preload one-time heavy modes during idle time
-;; Preload deferred Org and AUCTeX after startup so the first file open does
-;; not pay the full load cost.
+;;; Preload Org during idle time
+;; Preload deferred Org after startup so the first Org file open does not pay
+;; the full load cost.
 (run-with-idle-timer
  3 nil
  (lambda ()
-   (require 'org nil t)
-   (require 'latex nil t)))
+   (require 'org nil t)))
 
 (provide 'init-org)
 ;;; init-org.el ends here
