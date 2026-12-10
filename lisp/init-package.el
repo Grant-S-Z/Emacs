@@ -2,7 +2,10 @@
 ;;; Commentary:
 ;;; Code:
 ;;; Basic
-(which-key-mode 1) ; built-in
+;; Delay the key-binding hints until after the first frame is usable.
+(use-package which-key
+  :ensure nil
+  :init (run-with-idle-timer 0.5 nil #'which-key-mode))
 
 ;; Restart Emacs from inside Emacs.
 (use-package restart-emacs

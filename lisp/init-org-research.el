@@ -7,8 +7,14 @@
 ;; Flashcards with review scheduling in Org files.
 (use-package org-fc
   :vc (:url "https://git.sr.ht/~l3kn/org-fc")
-  :after org
-  :commands (org-fc-review org-fc-dashboard)
+  ;; Package autoloads load individual files such as org-fc-review.el,
+  ;; which assume org-fc.el already loaded the AWK indexer and algorithms.
+  ;; Route every entry command through the main file instead.
+  :init
+  (autoload 'org-fc-review "org-fc" nil t)
+  (autoload 'org-fc-review-all "org-fc" nil t)
+  (autoload 'org-fc-review-buffer "org-fc" nil t)
+  (autoload 'org-fc-dashboard "org-fc" nil t)
   :bind (("C-c v f" . org-fc-review)
 	 ("C-c v F" . org-fc-review-all))
   :custom

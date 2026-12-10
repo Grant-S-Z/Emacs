@@ -1,6 +1,9 @@
 ;;; early-init.el --- early init settings  -*- lexical-binding: t; -*-
 ;;; Commentary:
 ;;; Code:
+;; Edited sources win over stale bytecode, including during this file's load.
+(setq load-prefer-newer t)
+
 (setq window-resize-pixelwise t
       frame-resize-pixelwise t)
 ;; Keep the borderless style on the main frame only; undecorated child frames

@@ -40,9 +40,9 @@
   (dashboard-set-file-icons t))
 
 ;;; Modeline
-;; Doom-style mode line.
+;; Doom-style mode line; loading it is slow, so wait until Emacs is idle.
 (use-package doom-modeline
-  :init (doom-modeline-mode 1)
+  :init (run-with-idle-timer 0.3 nil #'doom-modeline-mode)
   :config
   (setq doom-modeline-height 20)
   (display-time)
@@ -57,7 +57,7 @@
 ;;; Subtle fun and orientation
 ;; Nyan Cat progress indicator in the mode line.
 (use-package nyan-mode
-  :init (nyan-mode 1)
+  :init (run-with-idle-timer 1 nil #'nyan-mode)
   :config
   (setq nyan-animate-nyancat t
         nyan-animation-frame-interval 0.3
