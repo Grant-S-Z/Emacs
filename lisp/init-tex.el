@@ -252,7 +252,9 @@ developer tools."
   (message "Overleaf cookies set for this Emacs session"))
 
 (use-package git-overleaf
-  :ensure t
+  ;; Use the local checkout, not the package installed under elpa/.
+  :ensure nil
+  :load-path "~/.emacs.d/site-lisp/git-overleaf.el"
   :bind-keymap ("C-c O" . git-overleaf-command-map)
   :init
   ;; macOS 27 breaks Firefox launched by geckodriver; import cookies instead.
