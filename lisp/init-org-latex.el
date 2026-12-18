@@ -116,5 +116,64 @@ linkcolor=black
   (org-latex-preview-preamble
    (grant/org-latex-template "org-preview-preamble.tex")))
 
+;;; Center display math without changing inline math
+(defun grant/org-latex-preview-display-math-p (overlay)
+  "Return non-nil when OVERLAY contains display math."
+  (when-let* ((buffer (overlay-buffer overlay))
+              (start (overlay-start overlay)))
+    (with-current-buffer buffer
+      (save-excursion
+        (goto-char start)
+        (let* ((element (org-element-context))
+               (type (org-element-type element))
+               (value (org-element-property :value element)))
+          (or (eq type 'latex-environment)
+              (and (eq type 'latex-fragment)
+                   (stringp value)
+                   (or (string-prefix-p "\\[" value)
+                       (string-prefix-p "$$" value)))))))))
+
+(defun grant/org-latex-preview-remove-centering (overlay)
+  "Remove our centering whitespace from OVERLAY."
+  (let ((before (overlay-get overlay 'before-string)))
+    (when (and (stringp before)
+               (> (length before) 0)
+               (get-text-property 0 'grant/org-latex-preview-center before))
+      (overlay-put overlay 'before-string nil))))
+
+(defun grant/org-latex-preview-center (overlay)
+  "Center display math in OVERLAY when it fits its window."
+  (grant/org-latex-preview-remove-centering overlay)
+  (when (and (not (overlay-get overlay 'org-view-text))
+             (grant/org-latex-preview-display-math-p overlay))
+    (when-let* ((image (overlay-get overlay 'org-preview-image))
+                (buffer (overlay-buffer overlay))
+                (window (get-buffer-window buffer t))
+                (size (ignore-errors (image-size image t)))
+                ((<= (car size) (window-body-width window t))))
+      (overlay-put
+       overlay 'before-string
+       (propertize " "
+                   'grant/org-latex-preview-center t
+                   'face 'default
+                   'display `(space :align-to (- center (0.5 . ,image))))))))
+
+(defun grant/org-latex-preview-recenter (frame)
+  "Recenter visible LaTeX previews after FRAME changes size."
+  (dolist (window (window-list frame t))
+    (when (derived-mode-p 'org-mode (window-buffer window))
+      (dolist (overlay (overlays-in (window-start window)
+                                   (window-end window nil t)))
+        (when (eq (overlay-get overlay 'org-overlay-type) 'org-latex-overlay)
+          (grant/org-latex-preview-center overlay))))))
+
+(add-hook 'org-latex-preview-overlay-update-functions
+          #'grant/org-latex-preview-center)
+(add-hook 'org-latex-preview-overlay-open-functions
+          #'grant/org-latex-preview-remove-centering)
+(add-hook 'org-latex-preview-overlay-close-functions
+          #'grant/org-latex-preview-center)
+(add-hook 'window-size-change-functions #'grant/org-latex-preview-recenter)
+
 (provide 'init-org-latex)
 ;;; init-org-latex.el ends here

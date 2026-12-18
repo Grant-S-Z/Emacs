@@ -108,5 +108,7 @@
 ;; Major mode for editing CSV files.
 (use-package csv-mode)
 
+(use-package just-mode)
+
 (provide 'init-lsp)
 ;;; init-lsp.el ends here
