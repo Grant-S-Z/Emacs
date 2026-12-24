@@ -53,19 +53,10 @@ shell.  With three, force a new shell in the project root as plain
   (agent-shell-file-display-action
    '((display-buffer-reuse-window display-buffer-pop-up-window)
      (inhibit-same-window . t)))
-  ;; Kimi matches model IDs case-sensitively: WSL uses a lower-case provider
-  ;; prefix, macOS a capitalized one (see ~/.kimi-code/config.toml).
-  (agent-shell-kimi-default-model-id
-   (if *is-wsl* "deepseek/deepseek-flash" "DeepSeek/deepseek-flash"))
-  ;; WSL has no logind session, so disable the D-Bus sleep inhibitor there.
-  (agent-shell-inhibit-system-sleep (not *is-wsl*))
+  ;; ACP model alias from session/new's model config options.
+  (agent-shell-kimi-default-model-id "kimi-code/k3.2-flash")
   :config
-  (setq agent-shell-preferred-agent-config 'deepseek)
-  ;; (OPTION . VALUE) pairs applied at session start.  Model values are ACP
-  ;; route pairs, not bare ids (see `M-x agent-shell-config-options').
-  (setq agent-shell-deepseek-default-config-options
-        '(("model" . "[\"deepseek-official\",\"deepseek-flash\"]")
-          ("reasoning_effort" . "max")))
+  (setq agent-shell-preferred-agent-config 'kimi)
   ;; Drop xclip on macOS: it needs X11 and starts XQuartz on yank.
   (when *is-mac*
     (setq agent-shell-clipboard-image-handlers
@@ -77,11 +68,7 @@ shell.  With three, force a new shell in the project root as plain
         (if *is-mac*
             '("/opt/homebrew/bin/kimi" "acp")
           '("~/.kimi-code/bin/kimi" "acp")))
-  ;; Same PATH caveat for the DeepSeek Harness launcher installed by npm.
-  (when *is-mac*
-    (setq agent-shell-deepseek-acp-command
-          '("/opt/homebrew/bin/dsh" "--profile" "acp")))
-  (setq agent-shell-kimi-default-session-mode-id "auto")
+  (setq agent-shell-kimi-default-session-mode-id "yolo")
   ;; Restore only the last prompt turn when reopening a session; `minimal'
   ;; shows just the title, while `first-last' and `full' replay more.
   (setq agent-shell-session-restore-verbosity 'last)

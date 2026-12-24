@@ -101,6 +101,15 @@
   :custom
   (markdown-ts-appear-mathjax-scale 0.9))
 
+;; Typst
+(let ((typst-source '(typst "https://github.com/uben0/tree-sitter-typst")))
+  (add-to-list 'treesit-language-source-alist typst-source)
+  (unless (treesit-ready-p 'typst t)
+    (treesit-install-language-grammar 'typst)))
+
+(use-package typst-ts-mode
+  :mode ("\\.typ\\'" . typst-ts-mode))
+
 ;; C/C++
 (add-hook 'c-ts-mode-hook #'eglot-ensure)
 (add-hook 'c++-ts-mode-hook #'eglot-ensure)
