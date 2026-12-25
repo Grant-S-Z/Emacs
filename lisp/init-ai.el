@@ -57,6 +57,13 @@ shell.  With three, force a new shell in the project root as plain
   (agent-shell-kimi-default-model-id "kimi-code/k3.2-flash")
   :config
   (setq agent-shell-preferred-agent-config 'kimi)
+  ;; Default Kimi thinking effort to high.
+  (advice-add
+   'agent-shell-kimi-make-config :filter-return
+   (lambda (config)
+     (setf (map-elt config :default-config-options)
+           (lambda () '(("thinking" . "high"))))
+     config))
   ;; Drop xclip on macOS: it needs X11 and starts XQuartz on yank.
   (when *is-mac*
     (setq agent-shell-clipboard-image-handlers

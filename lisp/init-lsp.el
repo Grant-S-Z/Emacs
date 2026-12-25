@@ -68,10 +68,10 @@
                 (list :python (list :pythonPath
                                     (if *is-wsl*
                                         (expand-file-name "~/miniconda3/bin/python3")
-                                      "/Users/grant/miniconda3/bin/python3"))))
+                                      "/Users/grant/miniconda3/envs/hep/bin/python3"))))
   (add-to-list 'eglot-server-programs
                (list '(python-ts-mode python-mode)
-                     (expand-file-name "~/miniconda3/bin/pyright-langserver") "--stdio"))
+                     (expand-file-name "~/miniconda3/envs/hep/bin/pyright-langserver") "--stdio"))
   (add-to-list 'eglot-server-programs
                '((c-mode c-ts-mode c++-mode c++-ts-mode) . ("clangd"))))
 
