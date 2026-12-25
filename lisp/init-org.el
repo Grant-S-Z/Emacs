@@ -75,6 +75,9 @@
 (global-set-key (kbd "C-c b") 'open-blog-dir)
 
 ;;; Org core
+(use-package ob-mermaid
+  :demand t)
+
 ;; Folding, Babel, agenda, capture, and LaTeX preview.
 (use-package org
   :bind

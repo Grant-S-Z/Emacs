@@ -4,7 +4,11 @@
 
 ;;; Spaced repetition
 
+(use-package hydra
+  :demand t)
+
 ;; Flashcards with review scheduling in Org files.
+(require 'eieio-base)
 (use-package org-fc
   :vc (:url "https://git.sr.ht/~l3kn/org-fc")
   ;; Package autoloads load individual files such as org-fc-review.el,
@@ -70,7 +74,7 @@
 ;;; Notes and literature
 ;; Zettelkasten notes with backlinks and a database.
 (use-package org-roam
-  :after org
+  :hook (org-mode . org-roam-db-autosync-mode)
   :custom
   (org-roam-directory "~/org/roam-notes/")
   :bind
@@ -79,6 +83,7 @@
    ("C-c n c" . org-roam-capture)
    ("C-c n l" . org-roam-buffer-toggle))
   :config
+  (make-directory org-roam-directory t)
   (org-roam-db-autosync-mode))
 
 ;; Citation completion and notes for Org and LaTeX.
@@ -98,6 +103,7 @@
   (citar-bibliography '("~/Nutstore Files/zotero/My Library.bib"))
   (citar-notes-paths '("~/org/roam-notes/citar-notes/"))
   :config
+  (require 'nerd-icons)
   (defvar citar-indicator-notes-icons
     (citar-indicator-create
      :symbol (nerd-icons-mdicon
@@ -147,7 +153,7 @@
            :unnarrowed t))))
 
 ;;; Literature export
-(with-eval-after-load 'org
+(with-eval-after-load 'org-mode
   (defun grant/literature-export (&optional file)
     "Export PDF paths referenced by the current Org buffer or FILE.
 Write the result to papers.json in the same directory."
@@ -182,7 +188,7 @@ Write the result to papers.json in the same directory."
           (message "Exported %d references to %s"
                    (length keys) output))))))
 
-(with-eval-after-load 'org
+(with-eval-after-load 'org-mode
   (defun grant/literature-auto-export ()
     "Update the paper manifest when literature.org is saved."
     (when (and buffer-file-name

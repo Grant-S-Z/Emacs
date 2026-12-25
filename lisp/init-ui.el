@@ -188,7 +188,10 @@
   (setq sis-respect-start nil))
 
 ;;; Themes
-(load-theme 'ef-reverie :no-confirm)
+(use-package ef-themes
+  :demand t
+  :config
+  (load-theme 'ef-reverie :no-confirm))
 
 ;;; Dired
 (when *is-mac*

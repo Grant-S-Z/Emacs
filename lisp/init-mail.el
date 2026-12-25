@@ -2,6 +2,8 @@
 ;;; Commentary:
 ;;; Code:
 ;;; Basic settings
+(when (or (file-exists-p "~/.mbsyncrc")
+          (file-exists-p "~/.config/isyncrc"))
 ;; Homebrew and Debian install mu4e outside the default `load-path'.
 (when (or *is-mac* *is-wsl*)
   (let ((dir (if *is-mac*
@@ -75,7 +77,7 @@
   (mu4e-modeline-mode 1)
   (add-to-list 'mu4e-bookmarks
                '(:name "Flagged" :query "flag:flagged" :key ?f) t)
-  (with-eval-after-load 'org
+  (with-eval-after-load 'org-mode
     (require 'mu4e-org))
 
   ;; Thread folding in the headers list: TAB toggles the current thread.
@@ -90,6 +92,7 @@
             (lambda ()
               (setq-local message-signature
                           (format "Best regards,\n\nYutao Zhu")))))
+)
 
 (provide 'init-mail)
 ;;; init-mail.el ends here

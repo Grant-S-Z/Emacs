@@ -38,7 +38,8 @@ On WSL, use the WSL-specific beamer templates."
     ("\\subparagraph{%s}" . "\\subparagraph*{%s}")))
 
 ;;; Org LaTeX and Babel settings
-(with-eval-after-load 'org
+(with-eval-after-load 'org-mode
+  (require 'org)
   (setq org-startup-with-latex-preview t)
   (setq org-latex-default-class "ctexart")
   (setq org-latex-compiler "lualatex")
@@ -101,7 +102,7 @@ linkcolor=black
 ;;; Org LaTeX preview (native async implementation in Org main)
 (use-package org-latex-preview
   :ensure nil ; provided by Org main, not a separate ELPA package
-  :after org
+  :after org-mode
   :hook (org-mode . org-latex-preview-mode)
   :custom
   (org-latex-preview-process-default 'dvisvgm)
@@ -114,7 +115,18 @@ linkcolor=black
    '(:foreground auto :background "Transparent"
      :scale 1.6 :zoom 1.05 :page-width 0.6))
   (org-latex-preview-preamble
-   (grant/org-latex-template "org-preview-preamble.tex")))
+   (grant/org-latex-template "org-preview-preamble.tex"))
+  :config
+  ;; Homebrew Ghostscript has no shared library; use the conda-forge one.
+  (let ((libgs (expand-file-name "~/miniconda3/envs/hep/lib/libgs.dylib")))
+    (when (file-exists-p libgs)
+      (let* ((process (assq 'dvisvgm org-latex-preview-process-alist))
+             (commands (plist-get (cdr process) :image-converter)))
+        (setcar commands
+                (replace-regexp-in-string
+                 "\\`dvisvgm "
+                 (concat "dvisvgm --libgs=" (shell-quote-argument libgs) " ")
+                 (car commands) t))))))
 
 ;;; Center display math without changing inline math
 (defun grant/org-latex-preview-display-math-p (overlay)
@@ -167,12 +179,16 @@ linkcolor=black
         (when (eq (overlay-get overlay 'org-overlay-type) 'org-latex-overlay)
           (grant/org-latex-preview-center overlay))))))
 
-(add-hook 'org-latex-preview-overlay-update-functions
-          #'grant/org-latex-preview-center)
-(add-hook 'org-latex-preview-overlay-open-functions
-          #'grant/org-latex-preview-remove-centering)
-(add-hook 'org-latex-preview-overlay-close-functions
-          #'grant/org-latex-preview-center)
+(defun grant/org-latex-preview-register-centering ()
+  "Register preview centering hooks for the current Org buffer."
+  (add-hook 'org-latex-preview-overlay-update-functions
+            #'grant/org-latex-preview-center nil t)
+  (add-hook 'org-latex-preview-overlay-open-functions
+            #'grant/org-latex-preview-remove-centering nil t)
+  (add-hook 'org-latex-preview-overlay-close-functions
+            #'grant/org-latex-preview-center nil t))
+
+(add-hook 'org-mode-hook #'grant/org-latex-preview-register-centering 90)
 (add-hook 'window-size-change-functions #'grant/org-latex-preview-recenter)
 
 (provide 'init-org-latex)

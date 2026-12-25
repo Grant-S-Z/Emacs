@@ -1,6 +1,7 @@
 /auto-save-list
 /elpa
 /recentf
+/recentf.eld
 *.elc
 /history
 .*
@@ -37,7 +38,9 @@ pomm
 /persist
 /var
 /projects
+/projects.eld
 /places
+/places.eld
 fc-backtrace*.txt
 org-fc-reviews.tsv
 /english-wordlists/

@@ -5,7 +5,7 @@
 ;;; Org Modern
 ;; Unicode bullets, tags, and keyword faces.
 (use-package org-modern
-  :after org
+  :after org-mode
   :hook (org-mode . org-modern-mode)
   :custom
   (org-modern-hide-stars nil)
@@ -45,7 +45,7 @@
 ;; Reveal Org markup only at point; formula previews are handled by
 ;; `org-latex-preview-mode'.
 (use-package org-appear
-  :after org
+  :after org-mode
   :hook (org-mode . org-appear-mode)
   :custom
   (org-appear-autoemphasis t)
@@ -130,7 +130,7 @@ The threshold is `grant/valign-max-tables'."
 
 ;; Preview PDF links inline in Org buffers.
 (use-package org-inline-pdf
-  :after org
+  :after org-mode
   :hook (org-mode . org-inline-pdf-mode))
 
 (provide 'init-org-ui)

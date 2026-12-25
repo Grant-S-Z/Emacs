@@ -94,6 +94,8 @@
 (use-package markdown-ts-mode
   :mode (("README\\.md\\'" . markdown-ts-mode)
          ("\\.md\\'" . markdown-ts-mode)))
+(use-package mathjax)
+
 ;; Reveal Markdown markup and math only at point.
 (use-package markdown-ts-appear
   :hook ((markdown-ts-mode . markdown-ts-appear-mode)
